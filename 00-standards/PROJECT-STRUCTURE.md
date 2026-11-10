@@ -51,6 +51,20 @@ TIGER_HU/
 - 新增目录沿用“两位流水号-小写名称”的规则编号，追加在末尾。
 - 存放文件时按上表分类放置，不写 README、.gitkeep、示例文件或其他占位文件。
 
+## 协作模式（常规 / 团队）
+
+第一次初始化项目目录前，先与用户确认采用哪种模式，得到明确答复后再动手；未确认前不创建目录、不写文件、不执行 git。
+
+| 模式 | 初始化产物 | 任务执行 |
+| --- | --- | --- |
+| 常规模式（默认） | 8 个目录、`00-standards/VERSION`、`00-standards/PROJECT-STRUCTURE.md`、`03-src` 的 git | 单 agent 直接完成，不派 subagent、不用任务板 |
+| 团队协作模式 | 常规产物之外，另加 `00-standards/TEAM.md`、`00-standards/DEVMODE.yml`、项目级 `AGENTS.md`、`04-templates/` 的 REQ/PLAN/VERIFY/SEC/TASK | 按 `TEAM.md` 的多 agent 流水线与共享任务板执行 |
+
+- 团队协作模式优先用 `devteam-init` 技能初始化；没有该技能时按 00-standards 的团队规范生成，缺模板就如实告知，不自造模板。
+- 团队协作需要会话开启 Team 模式（模型与推理等级菜单里的「使用智能体团队」）；未开启时提示用户打开，不假装已启用。
+- 已有项目不再询问：项目根目录存在 `00-standards/DEVMODE.yml` 或 `00-standards/TEAM.md` 即团队协作模式，否则为常规模式。
+- 常规模式项目里的常规任务（改代码、修 bug、文档、目录整理、发版）由单 agent 完成，不派 subagent、不用任务板；只有确实需要多角色协作的任务才走团队流程。
+
 ## 版本号规则
 
 - 版本文件为 00-standards/VERSION，只存一行“大.小”（如 `1.3`），不带前缀、不带额外文字。项目创建时写入 `1.0`。

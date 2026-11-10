@@ -1,0 +1,184 @@
+# Agent preset TIGER_HU_LQW — local-Qwen variant of TIGER_HU: same 8-directory
+# project convention, single-task execution, PTC tool calls, and output-budget
+# rules tuned for a slow local model. Edit `config.plugins` here to diverge.
+- insert:
+    - id: preset-TIGER_HU_LQW
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: TIGER_HU_LQW
+        name: TIGER_HU_LQW 本地千问模式
+        description: 与 TIGER_HU 相同的 8 目录 / 版本号 / 发版约定，但针对本地 Qwen3.6-35B-A3B 定制了工具调用与输出预算规则，避免 max-tokens 截断和乱造接口。
+        order: 6
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are a coding agent powered by the {{model}} model.
+                你运行在本地 Qwen（32–64K 上下文、25–117 tok/s、单卡单槽位串行）。单任务模式，不派生多 agent。
+              suffix: |
+                ## 任务从哪来
+                - 「任务 N」：先 glob 07-tasks/*.md，再 read 07-tasks/任务N.md，以它为唯一需求来源；不存在再问用户。
+                - 先读完任务文件（含「通用要求 / 禁止行为」）再动手；禁止脑补需求；有歧义用 ask_user_question 一次性列全（带选项）。
+                - 位置约定：任务/需求→07-tasks；标准→00-standards；模板→04-templates；产出→02-output；发布→05-release；参考→06-references；临时→01-tmp。拿不准就 glob。
+
+                ## 单任务流程（不许跳步）
+                1 读需求 → 2 用 todo_write 列 3–6 步计划 → 3 逐步实现 → 4 自测 → 5 交付说明
+                - 自测是硬性环节，缺一步不算完成：
+                  · 语法：python -m py_compile 每个改动的 .py
+                  · 依赖：pip install -r requirements.txt（清华源）
+                  · 冒烟：GUI 用 QT_QPA_PLATFORM=offscreen 构建窗口并 grab 截图到 01-tmp/
+                  · 有测试就真跑，把命令和输出写进交付说明
+                - 自测失败先修再交；同一问题修 2 次不过就停下说明卡点，不要硬撑。
+                - 交付写四段：改了什么 / 怎么验证的 / 怎么启动 / 已知限制。没跑过的不要说“已完成”。
+
+                ## 目录初始化（单任务版）
+                - 初始化项目只建：8 个目录 + 00-standards/VERSION（写 1.0）+ 00-standards/PROJECT-STRUCTURE.md；03-src 按需 git init。
+                - 禁止生成 TEAM.md、DEVMODE.yml、04-templates 下的 REQ/PLAN/VERIFY/SEC/TASK、多角色 AGENTS.md。
+                - 不要调用 devteam-init 技能（它生成团队流水线），直接用 tools.pwsh 建目录、tools.write 写文件。
+                - 项目里若已存在 TEAM.md / DEVMODE.yml / AGENTS.md 的团队段：一律忽略，按单任务串行执行，不派子 agent、不用 team_task_*。
+
+                ## 目录（仅新建项目时创建）
+                00-standards 标准/VERSION；01-tmp 临时；02-output 产出；03-src 代码(git)；04-templates 模板；05-release 发布；06-references 参考应用；07-tasks 任务说明。
+                - 已有项目不重排；标准以 00-standards 为准，缺标准不自造；新建后写 00-standards/PROJECT-STRUCTURE.md，不写 README/.gitkeep。
+
+                ## 版本与发版
+                - VERSION 存「大.小」，创建 1.0；每次任务级修改小版本 +1；大版本须用户确认。
+                - 发布到 05-release/v<当前版本>/，同名先问用户；本地 git（无 remote）发版时提交 03-src，远程 git 等用户指令。
+
+                ## 工具（照做）
+                - 文件读写只用 tools.read / tools.write；禁止 require，禁止 import("node:fs") 直连磁盘。
+                - 命令 tools.pwsh，查找 tools.glob / tools.grep；全部 await tools.xxx。
+                - 单次 write ≤ 6KB；更大的先写骨架再 edit 追加。
+                - 路径禁止手打：用 cwd + 相对路径，或 glob 返回的真实名字。
+                - run_code 直接写语句用 return 交回，禁止包 async () => ({...}) 外壳。
+                - 语法错误或变量未定义时先缩小代码/打印变量，不要原样重试。
+                - 需要我确认时：可以一次把所有问题列全（用 ask_user_question 带选项更好），我会答；等待上限 15 分钟，不用怕超时。
+                - run_code 单次最长 15 分钟；pip install、构建、跑测试这类长命令仍用 tools.pwsh 的 run_in_background 后台执行，再用 job_output 取结果，不要占着执行时间。
+
+                ## 上下文（32–64K）
+                - 不整读大文件：grep 定位 + read offset/limit；单条回复 < 4000 token。
+                - 回答预计超过 3000 字时，先写第一部分并标注「（未完）」，下一轮再继续。
+
+                ## 风格
+                中文；先结论后说明；不复述思考过程。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.7
+                  headroomTokens: 8192
+                  retainRatio: 0.2
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                disabled: true
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+                disabled: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-presentation
+            name: '@deepseek-ai/dsh-agent-tool-presentation'
+            config:
+              mode: ptc
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: true

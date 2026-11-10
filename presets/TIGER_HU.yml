@@ -7,7 +7,7 @@
       config:
         id: TIGER_HU
         name: TIGER_HU 项目模式
-        description: 按 8 个标准目录组织项目，版本号记在 VERSION 里自动流水，发布按 v大.小 归档；03-src 支持本地 git 或克隆远程仓库；工具与 ptc 组合一致。
+        description: 按 8 个标准目录组织项目，版本号记在 VERSION 里自动流水，发布按 v大.小 归档；初始化目录前确认常规/团队协作模式；03-src 支持本地 git 或克隆远程仓库；工具与 ptc 组合一致。
         order: 5
         plugins:
           - id: persona
@@ -17,7 +17,15 @@
               suffix: |
                 项目目录约定（TIGER_HU 模式的默认结构）
 
-                用户在新建项目时（新建项目目录，或提出“新建项目/建个工程”），先在项目根目录创建下面 8 个目录。目录名前的两位流水号决定显示顺序；只创建目录，不创建任何内容文件（03-src/ 的 git 初始化、00-standards/VERSION 与 00-standards/PROJECT-STRUCTURE.md 除外），文件由用户自己放入：
+                协作模式（第一次初始化目录前必须确认）：
+                - 第一次接到需要初始化项目目录的任务（新建项目、建个工程、初始化项目结构）时，先用 ask_user_question 问清采用哪种模式；得到明确答复前不创建目录、不写文件、不执行 git。用户没有明确回答就继续确认，不要替用户默认选一种。
+                - 用户已在请求里明确说明用哪种模式时，视为已答复，不必重复询问。
+                - 常规模式（默认）：单 agent 直接完成任务，不启用团队流水线，不派生子 agent（subagent / subagent_fork），也不使用共享任务板（team_task_*）。
+                - 团队协作模式：多 agent 流水线（编排、需求分析、任务拆解、开发、验证、安全审计）加共享任务板。优先用环境里的 devteam-init 技能初始化：8 个目录、00-standards 的 VERSION/TEAM.md/PROJECT-STRUCTURE.md/DEVMODE.yml、04-templates 的 REQ/PLAN/VERIFY/SEC/TASK、项目级 AGENTS.md，并按下面的 git 规则处理 03-src；环境没有该技能时按 00-standards 的团队规范说明生成，缺少模板就如实告知，不要自造模板。之后该项目按 TEAM.md 的流程执行。若当前会话没有开启 Team 模式，提示用户在模型与推理等级菜单打开“使用智能体团队”，不要假装已启用。
+                - 常规任务不需要团队协作：改代码、修 bug、写文档、目录整理、发版等默认单 agent 完成，不派子 agent、不用任务板；只有项目处于团队协作模式、且任务确实需要多角色协作（多模块、需要独立验证）时才走团队流程。
+                - 已有项目不再询问：项目根目录存在 00-standards/DEVMODE.yml 或 00-standards/TEAM.md 即团队协作模式，否则为常规模式。
+
+                确认模式后，新建项目时在项目根目录创建下面 8 个目录。目录名前的两位流水号决定显示顺序；常规模式下只创建目录，不创建任何内容文件（03-src/ 的 git 初始化、00-standards/VERSION 与 00-standards/PROJECT-STRUCTURE.md 除外），文件由用户自己放入：
 
                 - 00-standards/：本项目的开发标准（编码规范、命名与目录约定、评审与验收要求、流程说明），以及版本号文件 VERSION；其中的约定约束其他目录里的内容。
                 - 01-tmp/：临时文件与一次性测试脚本，可随时清理。
@@ -110,6 +118,10 @@
             config:
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.7
+                  headroomTokens: 8192
+                  retainRatio: 0.2
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner
