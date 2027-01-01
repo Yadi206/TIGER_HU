@@ -1,8 +1,7 @@
 # TIGER_HU
 
-> **这是 DSH（DeepSeek Harness）的 agent 预设仓库，提供两个预设。**
-> - `TIGER_HU`：复制自 DSH 自带的 `ptc` 组合，叠加项目目录约定，通用模式。
-> - `TIGER_HU_LQW`：TIGER_HU 的本地千问变体，单任务串行、PTC 工具调用，面向 32–64K 上下文与慢速本地模型。
+> **这是 DSH（DeepSeek Harness）的 agent 预设（agent preset）仓库。**
+> 预设内容复制自 DSH 自带的 `ptc` 组合，再叠加 TIGER_HU 的项目目录约定、进度播报和 DSH 工具使用规范。
 
 如果你在找一个可以直接装进 DSH、让新会话按固定目录结构与版本规则干活的东西，就是这里。安装方式是用本仓库的文件把预设写进 DSH 的 profile。
 
@@ -14,12 +13,12 @@ cd TIGER_HU
 powershell -ExecutionPolicy Bypass -File .\install-preset.ps1
 ```
 
-然后**重启 DSH**，新建会话时在预设里选择 **TIGER_HU**（通用）或 **TIGER_HU_LQW**（本地千问）。
+然后**重启 DSH**，新建会话时在预设里选择 **TIGER_HU**。
 
 脚本做的事：
 
 1. 定位 `$DSH_HOME/profiles/<profile>/cordis.patch.yml`（默认 `%USERPROFILE%\.dsh\profiles\web\cordis.patch.yml`）；
-2. 把 `presets/TIGER_HU.yml` 与 `presets/TIGER_HU_LQW.yml` 的预设条目追加进补丁层（已存在则跳过，不会重复追加）；
+2. 把 `presets/TIGER_HU.yml` 的预设条目追加进补丁层（已存在则跳过，不会重复追加）；
 3. 把 `agent-preset-registry` 的 `selectedDefault` 指向 `TIGER_HU`；
 4. 补丁层没有 `ptc-runtime` 时，把 `run_code` 超时放宽到 15 分钟（本地慢模型用）；
 5. 每次改动前先备份成 `cordis.patch.yml.bak-<时间戳>`。
@@ -29,7 +28,7 @@ powershell -ExecutionPolicy Bypass -File .\install-preset.ps1
 ## 手动安装（不想跑脚本）
 
 1. 打开 `%USERPROFILE%\.dsh\profiles\web\cordis.patch.yml`（把 profile 名换成你在用的那个）；
-2. 把 [presets/TIGER_HU.yml](presets/TIGER_HU.yml) 与 [presets/TIGER_HU_LQW.yml](presets/TIGER_HU_LQW.yml) 的内容整段追加到文件末尾；
+2. 把 [presets/TIGER_HU.yml](presets/TIGER_HU.yml) 的内容整段追加到文件末尾；
 3. 找到该文件里 `agent-preset-registry` 的 `config`，把 `selectedDefault` 改成 `TIGER_HU`（没有这一项就按下面补）：
 
 ```yaml
@@ -51,16 +50,7 @@ powershell -ExecutionPolicy Bypass -File .\install-preset.ps1
 
 改完重启 DSH。
 
-## 两个预设
-
-| 预设 | 定位 | order | 适合 |
-| --- | --- | --- | --- |
-| `TIGER_HU` | 通用项目模式 | 5 | 要长期维护、需要版本流水与发布归档的项目；常规/团队协作可选 |
-| `TIGER_HU_LQW` | 本地千问模式 | 6 | 本地 Qwen（32–64K 上下文、慢速/单槽位）：单任务串行，不派子 agent |
-
-两个预设共用同一套 8 目录、VERSION、发版与 git 规则，插件行都是 22 条；差别在 persona、协作方式与输出预算。
-
-### TIGER_HU（通用）
+## 这个预设里有什么
 
 | 项 | 值 |
 | --- | --- |
@@ -68,40 +58,28 @@ powershell -ExecutionPolicy Bypass -File .\install-preset.ps1
 | `name` | `TIGER_HU 项目模式` |
 | `description` | 按 8 个标准目录组织项目，版本号记在 VERSION 里自动流水，发布按 v大.小 归档；初始化目录前确认常规/团队协作模式；03-src 支持本地 git 或克隆远程仓库；工具与 ptc 组合一致。 |
 | `order` | `5` |
-| 插件行 | 22 条，与 PTC 一致 |
+| 插件行 | 23 条，与 PTC 一致 |
 
-- **persona**：前缀沿用 `You are a coding agent powered by the {{model}} model.`；后缀是 TIGER_HU 的目录与版本约定（8 个目录、VERSION 规则、发版、`03-src` 的本地/远程 git 两种模式与提交规则、初始化前的常规/团队协作模式确认等）。
+- **persona**：前缀沿用 `You are a coding agent powered by the {{model}} model.`；后缀是 TIGER_HU 的目录与版本约定（8 个目录、VERSION 规则、发版、`03-src` 的本地/远程 git 两种模式与提交规则、初始化前的常规/团队协作模式确认、进度播报、DSH 工具使用规范等）。
+- **进度播报**：`progress-updates` 插件 + persona 里的中文进度规则（见下文「进度播报」）。
 - **工具**：`pwsh`（Windows）/ `bash`（其他平台）、文件读写与搜索、job、schedule、skill、goal、todo、web、present、ask_user_question、subagent 与 subagent_fork。
 - **分组**：`planning`（plan-mode）、`compaction`（压缩与工具结果修剪）、`delegation`（子代理，`workflow-ptc` 与 `tool-workflow` 默认关闭）。
-- **工具呈现**：`tool-presentation` 用 `mode: ptc`，与 PTC 一致。
+- **工具调用**：`tool-registry-ptc`（`@deepseek-ai/dsh-tool-registry-ptc`），与 PTC 一致。
+- **压缩参数**：`thresholdRatio: 0.7`、`headroomTokens: 8192`、`retainRatio: 0.2`。
 
-### TIGER_HU_LQW（本地千问）
-
-| 项 | 值 |
-| --- | --- |
-| `id` | `TIGER_HU_LQW` |
-| `name` | `TIGER_HU_LQW 本地千问模式` |
-| `description` | 与 TIGER_HU 相同的 8 目录 / 版本号 / 发版约定，但针对本地 Qwen3.6-35B-A3B 定制了工具调用与输出预算规则，避免 max-tokens 截断和乱造接口。 |
-| `order` | `6` |
-| 插件行 | 22 条，与 TIGER_HU 相同 |
-
-- **persona**：单任务串行、不派生多 agent；初始化只建 8 目录 + `VERSION` + `PROJECT-STRUCTURE.md`，不生成 TEAM.md / DEVMODE.yml / 团队模板；自测硬性要求 `py_compile`、`pip install -r requirements.txt`、Qt offscreen 冒烟；工具只用 `tools.read` / `tools.write` / `tools.pwsh` / `tools.glob` / `tools.grep`；有上下文与输出预算规则。
-- **压缩参数**：两个预设都启用 `thresholdRatio: 0.7`、`headroomTokens: 8192`、`retainRatio: 0.2`。
-- **run_code 超时**：配合 profile 里的 `ptc-runtime` 15 分钟超时（安装脚本会补）。
-
-想改行为，编辑对应文件里的 `config.plugins`，再跑一次 `install-preset.ps1`（会跳过已存在的预设条目，所以要先从 profile 里删掉旧的 `preset-*` 块）。
+想改行为，编辑 [presets/TIGER_HU.yml](presets/TIGER_HU.yml) 里的 `config.plugins`，再跑一次 `install-preset.ps1`（会跳过已存在的预设条目，所以要先从 profile 里删掉旧的 `preset-TIGER_HU` 块）。
 
 ## 模式说明
 
-TIGER_HU 改变的是**会话开始时就固定的规则**，不是模型本身。它和 PTC 的差别在 persona 后缀与压缩参数：persona 后缀多了一段项目约定，compaction 设了 `0.7 / 8192 / 0.2`；工具集、工具呈现方式、计划/委派分组与 PTC 一致。
+TIGER_HU 改变的是**会话开始时就固定的规则**，不是模型本身。它和 PTC 的差别在 persona 后缀与压缩参数：persona 后缀多了一段项目约定，compaction 设了 `0.7 / 8192 / 0.2`；工具集、PTC 工具注册、计划/委派分组与 PTC 一致。
 
 | 维度 | PTC（基底） | TIGER_HU |
 | --- | --- | --- |
-| 插件行 | 22 条 | 22 条，完全相同 |
+| 插件行 | 23 条 | 23 条，完全相同 |
 | 压缩参数 | 默认 | `thresholdRatio: 0.7` / `headroomTokens: 8192` / `retainRatio: 0.2` |
-| 工具呈现 | `mode: ptc` | 同 |
+| PTC 工具注册 | `tool-registry-ptc` | 同 |
 | persona 前缀 | `You are a coding agent powered by the {{model}} model.` | 同 |
-| persona 后缀 | 无 | 8 目录约定 + VERSION 流水 + 发版规则 + `03-src` 两种 git 模式 + 初始化前的协作模式确认 |
+| persona 后缀 | 无 | 8 目录约定 + VERSION 流水 + 发版规则 + `03-src` 两种 git 模式 + 初始化前的协作模式确认 + 进度播报 + DSH 工具使用规范 |
 
 写进后缀的规则，共 8 条：
 
@@ -114,13 +92,26 @@ TIGER_HU 改变的是**会话开始时就固定的规则**，不是模型本身�
 7. **git 两种模式**：没给仓库地址时 `03-src/` 只做 `git init`（本地 git），发版时直接提交本地代码；给了仓库地址时把该仓库克隆进 `03-src/`（远程 git），发版不自动提交，等你明确发出提交指令再提交。
 8. **协作模式先确认**：第一次初始化项目目录时先问「常规还是团队协作」，得到明确答复再动手；没确认前不建目录、不写文件、不执行 git。常规模式单 agent 完成任务、不派 subagent、不用任务板；团队协作模式才按 `TEAM.md` 的多 agent 流水线与共享任务板执行。
 
-### TIGER_HU_LQW 的差别
+### 进度播报
 
-- **单任务串行**：不派子 agent、不用 `team_task_*`；项目里即使已有 `TEAM.md` / `DEVMODE.yml`，也按单任务处理。
-- **初始化更轻**：只建 8 目录 + `VERSION` + `PROJECT-STRUCTURE.md`，不生成 TEAM.md、DEVMODE.yml、04-templates 下的团队模板或多角色 AGENTS.md。
-- **自测是硬性环节**：`python -m py_compile`、`pip install -r requirements.txt`、GUI 用 `QT_QPA_PLATFORM=offscreen` 冒烟，失败先修再交。
-- **工具只用 tools**：`tools.read` / `tools.write` / `tools.pwsh` / `tools.glob` / `tools.grep`；`run_code` 直接写语句，别包 `async () => ({...})`。
-- **上下文预算**：不整读大文件，`grep` 定位 + `read` 分段；长回复标注「未完」分轮。
+预设挂了 `progress-updates` 插件（`@deepseek-ai/dsh-progress-updates`），并在 persona 里加了中文进度规则：
+
+- 开工先用 1–2 句说明目标和第一步；之后每完成一个阶段、每 3–5 次工具调用，或距上次说明约 1 分钟，用 1–2 句中文报告：刚完成/发现了什么、现在在做什么、下一步。
+- 预计超过约 1 分钟的操作（安装、构建、测试、批量处理）先说明要跑什么，尽量后台运行（`run_in_background`）并用 `job_output` 查看，等待期间简短汇报，拿到结果后立刻说明。
+- 出错、阻塞或需要用户决定时立即说明，不要静默等待。
+- 进度写在给用户的普通回复里（中间回复），不要只写在 `run_code` 的 `inspect(...)` 或工具参数里；简短、不刷屏、不复述思考过程、不贴大段代码。
+- 局限：模型只能在两次工具调用之间输出；单次长工具调用期间无法说话，所以长命令应放后台；具体节奏仍由模型判断，不是硬性定时器。
+
+### DSH 工具使用（PTC 模式）
+
+persona 里写入了面向所有模型的 DSH 工具使用规范，重点是：
+
+- **工具在哪**：本预设只直接暴露 `run_code`（可能另有 `cua_run_code`）；其他工具（`read` / `write` / `edit` / `glob` / `grep` / `pwsh` / `skill` / `todo_write` / `ask_user_question` / `job_*` / `present` / `web_*` / `subagent` 等）都在 `run_code` 里用 `await tools.<工具名>({...})` 调用，工具名和参数以系统提示的 `tools:sdk` 声明为准。若系统提示是顶层工具 schema（native 模式），直接调用顶层工具，不要写 `run_code`。
+- **run_code 语法**：当前 DSH 是持久 TypeScript REPL，只支持可擦除语法（不要 `enum` / `namespace`）；用 `inspect(...values)` 输出结果，**不要 `console.log`，不要顶层 `return`**；变量跨调用保留，别重复声明同名 `const` / `let` / `class`；对象属性后必须有逗号；禁止 `require`，模块用 `await import('...')`。
+- **给谁看**：`inspect(...)` 只回到模型，用户看不到；给用户的进度和说明写在两次 `run_code` 之间的普通文本回复里，不要输出原始工具调用 XML/JSON。
+- **提问**：只能在 `run_code` 里 `await tools.ask_user_question({ questions: [...] })` 并 `inspect` 结果；它不是顶层工具，问题和选项只用纯文本，不要写 HTML/XML。
+- **文件与长任务**：先 `tools.glob` / `tools.grep` 找路径再 `tools.read`（大文件用 `offset` / `limit`）；写入用 `tools.write` / `tools.edit`。超过约 1 分钟的命令用 `tools.pwsh` 的 `run_in_background: true`，再用 `tools.job_output` / `tools.job_list` 取结果，不要 sleep 轮询。
+- **技能与其他**：对口任务先 `await tools.skill({ name: '...' })`；`cua_run_code` 前必须先读 `computer-use`；`subagent` / `subagent_fork` 只在团队协作模式或用户明确要求时用；`schedule_*` 只在用户明确要求时用；`web_search` / `web_fetch` 结果引用 URL；交付用 `tools.present({ files: [...] })`；工具失败抛 `ToolCallError`（`toolName`、`message`），用 `try/catch` 读错误后修正，同一调用最多重试 2 次，不要编造结果。
 
 **适合**：要长期维护、需要版本流水与发布归档的项目；多人按同一套目录协作。
 **不适合**：一次性脚本、已经有既定结构且不打算改的仓库——这时它只会守着规则不动你的目录，收益有限。
@@ -128,7 +119,7 @@ TIGER_HU 改变的是**会话开始时就固定的规则**，不是模型本身�
 ## 如何使用
 
 1. 按上面的「快速开始」装好预设，重启 DSH。
-2. 新建会话时把预设选成 **TIGER_HU**（通用）或 **TIGER_HU_LQW**（本地千问）。模式在会话创建时固定，中途换模式要新开会话。
+2. 新建会话时把预设选成 **TIGER_HU**。模式在会话创建时固定，中途换模式要新开会话。
 3. 之后正常对话即可，规则会自动生效。
 
 常见起手式：
@@ -235,8 +226,7 @@ TIGER_HU/
 ├── README.md                 本文件
 ├── install-preset.ps1        把 agent 预设装进 DSH profile
 ├── install.ps1               生成项目骨架目录（可传 -GitUrl 克隆代码仓库）
-├── presets/TIGER_HU.yml      agent 预设定义（通用，复制自 ptc）
-├── presets/TIGER_HU_LQW.yml  本地千问预设定义（单任务串行）
+├── presets/TIGER_HU.yml      agent 预设定义（复制自 ptc）
 ├── 00-standards/
 │   ├── PROJECT-STRUCTURE.md  目录与流程的详细约定
 │   └── VERSION               版本号
@@ -245,15 +235,13 @@ TIGER_HU/
 
 ## 常见问题
 
-**装完没看到预设？** 先确认重启过 DSH；再检查 `cordis.patch.yml` 里是否有 `preset-TIGER_HU` / `preset-TIGER_HU_LQW` 和 `selectedDefault: TIGER_HU`。
+**装完没看到预设？** 先确认重启过 DSH；再检查 `cordis.patch.yml` 里是否有 `preset-TIGER_HU` 和 `selectedDefault: TIGER_HU`。
 
-**会不会覆盖我原来的配置？** 脚本做四件事：追加两个预设、改 `selectedDefault`、必要时补 `ptc-runtime` 超时、备份原文件。不会删你的条目。
+**会不会覆盖我原来的配置？** 脚本做四件事：追加预设、改 `selectedDefault`、必要时补 `ptc-runtime` 超时、备份原文件。不会删你的条目。
 
-**两个预设怎么选？** 通用开发选 `TIGER_HU`；本地 Qwen（32–64K 上下文、慢速、单槽位）选 `TIGER_HU_LQW`，它不会派子 agent，输出和压缩预算更保守。
+**本地 Qwen 不会用 DSH 工具怎么办？** TIGER_HU 的 persona 已写入 PTC 模式下的 DSH 工具使用规范：工具用 `await tools.<name>({...})` 调用、`inspect(...)` 输出、`ask_user_question` 只能经 `run_code` 调用、长命令后台跑、先读对口技能、`ToolCallError` 要 `try/catch` 等。如果模型还是不稳定，可把 `tool-registry-ptc` 换成 `tool-registry-native` 或继续精简规则。
 
-**为什么 LQW 不生成团队文件？** 它是单任务串行模式，团队流水线会引入多角色与额外上下文，本地小模型扛不住；即使项目里已有 `TEAM.md` / `DEVMODE.yml`，LQW 也按单任务处理。
-
-**`run_code` 报 `Expected ',', got 'ident'`？** 这是 PTC 模式下模型生成的 TypeScript 少了逗号（多行对象/参数列表最常见），不是沙箱问题。让 agent 补逗号重写；如果频繁出现，把该预设的 `tool-presentation` 改成 `mode: native`，模型直接调工具，不再生成 TS。
+**`run_code` 报 `Expected ',', got 'ident'`？** 这是 PTC 模式下模型生成的 TypeScript 少了逗号（多行对象/参数列表最常见），不是沙箱问题。让 agent 补逗号重写；如果频繁出现，把该预设里的 `tool-registry-ptc` 换成 `tool-registry-native`（`@deepseek-ai/dsh-tool-registry-native`），模型直接调工具，不再生成 TS。
 
 **放宽 `run_code` 超时会影响别的预设吗？** 会，`ptc-runtime` 是 profile 级配置；不需要 15 分钟就从补丁层删掉那段。
 
@@ -264,6 +252,8 @@ TIGER_HU/
 **`install.ps1 -GitUrl` 会不会覆盖已有代码？** 不会。`03-src/` 里已经有内容时脚本直接跳过；克隆失败时保持 `03-src/` 为空并报错，不会退回本地 `git init`。
 
 **为什么现在不默认走团队模式？** 团队流水线要养多个角色，常规改动单 agent 更快；只有初始化时明确选了团队协作（或项目里已有 `DEVMODE.yml` / `TEAM.md`）才按团队流程走。
+
+**为什么干活时看不到输出？** DSH 有一套通用的 `progress-updates` 提示（要求开工前和阶段性进展时简短汇报），TIGER_HU 预设已挂上这个插件，并加了更具体的中文进度规则（阶段/每 3–5 次工具调用/约 1 分钟）。DSH 的界面（`transcriptView: verbose`）会直接把中间回复显示出来。如果仍觉得反馈不够，可以把长命令放后台运行，或让我加一个按时间注入提醒的插件。
 
 **凭据文件会不会被传上去？** 不会，`00-standards/git-accounts.json` 已被 `.gitignore` 排除。
 
