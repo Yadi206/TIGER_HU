@@ -112,6 +112,10 @@ persona 里写入了面向所有模型的 DSH 工具使用规范，重点是：
 - **提问**：只能在 `run_code` 里 `await tools.ask_user_question({ questions: [...] })` 并 `inspect` 结果；它不是顶层工具，问题和选项只用纯文本，不要写 HTML/XML。
 - **文件与长任务**：先 `tools.glob` / `tools.grep` 找路径再 `tools.read`（大文件用 `offset` / `limit`）；写入用 `tools.write` / `tools.edit`。超过约 1 分钟的命令用 `tools.pwsh` 的 `run_in_background: true`，再用 `tools.job_output` / `tools.job_list` 取结果，不要 sleep 轮询。
 - **技能与其他**：对口任务先 `await tools.skill({ name: '...' })`；`cua_run_code` 前必须先读 `computer-use`；`subagent` / `subagent_fork` 只在团队协作模式或用户明确要求时用；`schedule_*` 只在用户明确要求时用；`web_search` / `web_fetch` 结果引用 URL；交付用 `tools.present({ files: [...] })`；工具失败抛 `ToolCallError`（`toolName`、`message`），用 `try/catch` 读错误后修正，同一调用最多重试 2 次，不要编造结果。
+- **不要直接调 `tools.pwsh` 等**：`tools.pwsh` / `tools.todo_write` / `tools.ask_user_question` 只是 `run_code` 代码里的 JS 表达式，不是顶层工具名；唯一能直接调用的是 `run_code`（桌面控制可能另有 `cua_run_code`）。不要把工具调用写成尖括号 XML 文本（如 `tool_call` / `function` / `parameter`）——那只会显示成文字，不会执行。
+- **`pwsh` 结果必须按 `kind` 处理**：`foreground` 才有 `stdout` / `stderr`（用 `r.stdout?.text ?? ''`）；`background` 返回 `{kind:'background', jobId, cwd}`；`promoted`（超时自动转后台）返回 `{kind:'promoted', jobId, timeoutMs, output}`。拿不准先 `inspect(JSON.stringify(r).slice(0, 800))` 探测。`tools.job_output` 返回 `{ text, job: { status, detail, ... } }`。长命令一开始就加 `run_in_background: true`，不要在前台长等或 sleep 轮询。
+- **命令别硬拼**：PowerShell 命令里反斜杠/引号很多时，先用 `tools.write` 写 `.ps1` 文件（TS 字符串换行用 `\n`，不是 PowerShell 的反引号 n），再执行 `pwsh -NoProfile -File '01-tmp\xxx.ps1'`。输出很大时 `stdout` / `stderr` 会被截断（`truncated`、`spillPath`）：先缩小范围（指定目录、`-Depth`、`-Filter`、`Select-Object -First 20`），不要整盘/家目录递归，也不要把截断内容当完整结果猜。
+- **先验证再假设**：不要凭印象猜 API 或命令（如 Node 的 zstd API 名称、tar 是否支持 zstd、GUI 程序是否支持命令行）；用 `--help`、`Get-Command`、`Object.keys(...)` 或小测试验证，失败就换方法，不原样重试。
 
 **适合**：要长期维护、需要版本流水与发布归档的项目；多人按同一套目录协作。
 **不适合**：一次性脚本、已经有既定结构且不打算改的仓库——这时它只会守着规则不动你的目录，收益有限。
